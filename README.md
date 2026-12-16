@@ -1,63 +1,33 @@
 # dot-bridge
 
-Ask your ChatGPT dot from your phone to read a project file, run a command, or start a Codex task on your Mac. **dot-bridge** runs the tools on your Mac and returns their results to ChatGPT through a custom Model Context Protocol (MCP) plugin. You don't need the ChatGPT desktop app.
+Ask your ChatGPT dot from your phone to check a file or start a Codex task on your Mac. **dot-bridge** exposes local tools through a custom Model Context Protocol (MCP) plugin, without requiring the ChatGPT desktop app. Your Mac runs the tools; the plugin appears under **Plugins** in ChatGPT.
 
 <img src="docs/images/dot-bridge.png" width="440" alt="dot-bridge on macOS, showing connection status, an example MCP address, and a hidden pairing code">
 
-## Quick start on macOS
+## What you can do
 
-You'll need macOS 15+ for the menu bar app and a ChatGPT workspace that supports custom MCP servers. Homebrew installs the app, Node, and `cloudflared`:
+- **Inspect a project:** list a directory or read a text file without sending the entire repository to a cloud computer.
+- **Work on the Mac:** edit a file, run a shell command, or start a local Codex task and check its output. Available actions depend on your ChatGPT plan and workspace permissions.
+- **Control access locally:** approve each pairing on the Mac, watch activity, and revoke individual connections from the app.
+
+## Requirements
+
+- macOS 15+ for the menu bar app
+- Node 20+
+- `cloudflared` (`brew install cloudflared`)
+- `codex` CLI, only for the Codex tools
+- A ChatGPT plan that can add custom MCP servers. OpenAI's docs say Pro gets read/fetch tools only and Business/Enterprise get write tools. Plus isn't documented.
+
+## Install
+
+Homebrew installs the native app, Node, and `cloudflared`:
 
 ```sh
 brew install --cask apoorvdarshan/tap/dot-bridge
 open -a dot-bridge
 ```
 
-The app starts with a temporary Cloudflare URL. Keep your Mac awake and the bridge running. Install the `codex` CLI only if you want to start Codex jobs.
-
-**Before pairing:** File tools can access your home folder by default. To narrow access, enter a project’s absolute path under **Settings → Advanced bridge settings → Allowed folders**, then restart the bridge. This also limits working-directory selection. **Shell commands can still run with your macOS user’s permissions outside those folders.**
-
-## Connect ChatGPT
-
-Keep the bridge running. Copy the MCP URL and six-digit code from the app’s **Connection** section or the interactive CLI terminal.
-
-1. In ChatGPT on the web, open **Plugins → + → Add custom MCP server**.
-2. Paste the URL, choose **OAuth**, accept the warning, and select **Create as a plugin**, then install it.
-3. Enter the pairing code in the browser. Match its request ID in dot-bridge on your Mac and click **Approve** within 60 seconds. If running in a terminal instead, enter the displayed `approve` command there.
-4. Try this read-only request from your phone:
-
-```text
-Use the dot-bridge plugin’s computer_info tool. Which Mac am I connected to,
-and which folders can the file tools access?
-```
-
-Check the hostname and allowed folders against your Mac. You can watch requests in the app’s activity list. If you restart the bridge, the temporary URL changes. Reconnect using the new address or [set up a permanent URL](#keep-the-same-url).
-
-## Tools
-
-Available tools depend on your ChatGPT plan and workspace permissions. OpenAI documents read/fetch access for Pro and write access for Business and Enterprise. Plus support is undocumented.
-
-| Tool | What it does | Read-only |
-| --- | --- | --- |
-| `computer_info` | Reports hostname, user, OS, architecture, home directory, and allowed folders. | Yes |
-| `list_files` | Lists one directory. A leading `d` marks a folder. | Yes |
-| `read_file` | Returns the contents of a UTF-8 text file. | Yes |
-| `write_file` | Creates or overwrites a text file, creating parent folders as needed. | No |
-| `run_command` | Runs a zsh command and returns combined output. Timeout: 120 seconds by default, up to 600. | No |
-| `start_codex_task` | Starts a local `codex exec` job and returns its ID. | No |
-| `codex_task_status` | Lists jobs without an ID, or returns status and output for a specific ID. | Yes |
-
-## Security
-
-A pairing code alone does not grant access. The Mac owner must approve the matching browser request locally. Approval authorizes that OAuth connection, not a verified individual ChatGPT identity. Earlier code-only sessions must pair again after upgrading. To invalidate a connection’s access and refresh tokens, open **Paired connections → Revoke**, or use the displayed `revoke` command in the local CLI. Revocation blocks future requests; it does not undo actions or stop already-running jobs.
-
-Keep the pairing code and `~/.dot-bridge/state.json` private. Five wrong codes lock pairing until restart. The local activity log (`~/.dot-bridge/activity.log`) can include file paths, shell commands, and the first 200 characters of Codex prompts. Avoid putting secrets in commands or prompts.
-
-## Other installation options
-
-### npm and terminal use
-
-With Node 20+ installed, run `brew install cloudflared` for temporary URLs. To install the native app from npm:
+Or install from npm on macOS with Node 20+:
 
 ```sh
 npm install -g dot-bridge
@@ -68,17 +38,11 @@ open -a dot-bridge
 For terminal-only use, skip the last two commands and run `dot-bridge`.
 You can also download the `.tgz` from [GitHub Releases](https://github.com/apoorvdarshan/dot-bridge/releases)
 and install it locally with `npm install -g ./dot-bridge-0.1.0.tgz`.
-The npm installer also accepts a destination directory and does not overwrite an existing app.
+Install `cloudflared` separately for temporary URLs. The npm installer also
+accepts a destination directory and does not overwrite an existing app.
+Each Mac creates its own temporary address unless you configure a permanent one.
 
-To try the CLI with file tools limited to the current project, run this from its root in an interactive terminal:
-
-```sh
-DOT_BRIDGE_ROOTS="$PWD" dot-bridge
-```
-
-Then [connect ChatGPT](#connect-chatgpt) using the URL and code printed there.
-
-### Build the Mac app
+## Build the Mac app
 
 `app/` is a small native SwiftUI app (no Electron). It shows in the Dock and the menu bar by default (either can be hidden), and controls the bridge:
 
@@ -97,14 +61,21 @@ open build/dot-bridge.app
 
 The app bundles `server.mjs` and its dependencies, and uses the `node` and `cloudflared` installed on your Mac. It is ad-hoc signed, so the first launch may need right-click → Open.
 
-### Run from source without the app
-
-From the repository root:
+## Run without the app
 
 ```sh
 npm install
 npm start
 ```
+
+## Connect ChatGPT
+
+Keep the bridge running. Copy the MCP URL and six-digit code from the app’s **Connection** section or the interactive CLI terminal.
+
+1. In ChatGPT on the web, open **Plugins → + → Add custom MCP server**.
+2. Paste the URL, choose **OAuth**, accept the warning, and select **Create as a plugin**, then install it.
+3. Enter the pairing code in the browser. Match its request ID in dot-bridge on your Mac and click **Approve** within 60 seconds. If running in a terminal instead, enter the displayed `approve` command there.
+4. Ask your dot: `Use the dot-bridge plugin's computer_info tool.`
 
 ## Keep the same URL
 
@@ -117,12 +88,29 @@ Each Mac chooses its own hosting mode under **Settings → Hosting → Address**
 
 For the CLI, set `PUBLIC_URL=https://your-host` and optionally `DOT_BRIDGE_CHECK_ROUTE=1` to verify the route on startup.
 
-## CLI settings
+## Tools
+
+| Tool | Read-only |
+| --- | --- |
+| `computer_info` | yes |
+| `list_files` | yes |
+| `read_file` | yes |
+| `codex_task_status` | yes |
+| `write_file` | no |
+| `run_command` | no |
+| `start_codex_task` | no |
+
+## Settings
 
 | Variable | Default |
 | --- | --- |
 | `PORT` | `8787` |
 | `PUBLIC_URL` | starts a Cloudflare quick tunnel |
-| `DOT_BRIDGE_CHECK_ROUTE` | off (set to `1` to check a permanent URL at startup) |
 | `DOT_BRIDGE_ROOTS` | your home folder (`:`-separated list) |
 | `DOT_BRIDGE_DIR` | `~/.dot-bridge` (tokens and activity log) |
+
+## Security
+
+A pairing code alone does not grant access. The Mac owner must approve the matching browser request locally. Approval authorizes that OAuth connection, not a verified individual ChatGPT identity. Earlier code-only sessions must pair again after upgrading. To invalidate a connection’s access and refresh tokens, open **Paired connections → Revoke**, or use the displayed `revoke` command in the local CLI. Revocation blocks future requests; it does not undo actions or stop already-running jobs.
+
+Approved clients can run commands with your macOS user's permissions. The allowed folders constrain file tools and working-directory selection; they are not a shell sandbox. Keep the pairing code and `~/.dot-bridge/state.json` private. Five wrong codes lock pairing until restart.
